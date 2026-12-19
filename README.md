@@ -37,6 +37,13 @@ What the script takes care of:
 
 Requirements: herdr (with its socket API), `python3`, and both agents started by you in the same tab.
 
+**In the Herdr app** (the desktop app on [herdr-core](https://herdr.dev), `hc`) the script is not
+used. The skills check `HC_TERMINAL_ID` first and then talk through `hc send`, which already does
+the same work: it tags each message `<hc from="t7">…</hc>` with the sender's terminal, the skill
+sends with `--if idle` so it does not interrupt a turn, and `hc` does not type into a peer that is
+`blocked` on a dialog. In the herdr TUI, each skill follows the `tui.md` file beside it, which is
+the script-based text above. The app needs `jq` and Codex running with `--no-daemon` (see step 3).
+
 #### Setup
 
 **Claude side:** installing the plugin is all it takes. The `peer-chat` skill loads automatically, and
@@ -62,6 +69,13 @@ the script ships in the plugin's `bin/`, which Claude Code puts on the Bash tool
    because herdr is not reachable from inside it; the approval rule is what keeps that escalation
    from prompting on every send.
 
+   In the Herdr app, step 1 is not needed. The snippet's `hc send`, `hc get`, `hc ls` and
+   `hc read` rules do the same job there, because `hc` is not reachable from the sandbox
+   either. The `codex()` function adds `--no-daemon` in an app terminal; without it, a shared
+   Codex daemon gives every later Codex the terminal address of the first one, and replies go
+   to the wrong terminal. When a Herdr app command starts Codex with a full path in `--argv`,
+   pass `--no-daemon` there yourself.
+
 ### herdr-flow
 
 Three skills that take a piece of work from an issue to a merged PR, each stage in its own
@@ -80,8 +94,10 @@ Three skills that take a piece of work from an issue to a merged PR, each stage 
   verdicts and still-working agents first, then closes the tab and removes the worktrees and
   branches, and writes a short retrospective.
 
-Requirements: herdr, `gh`, `jq`, and the **peer-chat** plugin above, set up on both sides: the
-agents talk only through it. The planning agent uses `superpowers:brainstorming` and a
+Requirements: herdr (the TUI, or the Herdr app with herdr-core), `gh`, `jq`, and the
+**peer-chat** plugin above, set up on both sides: the agents talk only through it. In the Herdr
+app the skills open tabs with `herdr-app do` and find agents with `hc`; in the TUI they follow
+the `tui.md` beside each skill. The planning agent uses `superpowers:brainstorming` and a
 plan-writing skill when they are installed. The model pins in the skills (`claude-opus-5-5`,
 `gpt-6-sol` / `gpt-6-astra` with high reasoning) are a choice; change them in the skill text if
 you want other models.
