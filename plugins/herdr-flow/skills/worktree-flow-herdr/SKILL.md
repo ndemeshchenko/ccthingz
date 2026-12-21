@@ -84,7 +84,7 @@ CLAUDE=$(jq -r .terminal <<<"$CREATED")      # e.g. t2c
 LEFT=$(herdr-app ls | jq -r --arg t "$CLAUDE" '.spaces[].tabs[].terminals[] | select(.terminal==$t) | .pane')
 
 CODEX=$(herdr-app do pane.split --pane "$LEFT" --direction right \
-  --argv "$(jq -cn --arg b "$CODEX_BIN" '[$b,"--no-daemon","-m","gpt-6-sol","-c","model_reasoning_effort=\"high\""]')" \
+  --argv "$(jq -cn --arg b "$CODEX_BIN" '[$b,"--no-daemon","-m","gpt-6.3-astra","-c","model_reasoning_effort=\"high\""]')" \
   | jq -r .terminal)
 
 herdr-app do tab.select --id "$TAB"          # hand the user the tab
@@ -97,7 +97,7 @@ herdr-app do tab.select --id "$TAB"          # hand the user the tab
   Codex's commands can carry another terminal's address, and its peer-chat replies go
   to the wrong place.
 - **The models are pinned on purpose** and are part of this flow: Claude on Opus 5.5,
-  Codex on gpt-6-sol with high reasoning. Do not drop the flags because the user's
+  Codex on gpt-6.3-astra with high reasoning. Do not drop the flags because the user's
   default config happens to match today: a changed default would silently change what
   reviews the code.
 - **Use the app, not `hc run`.** A terminal you start with `hc run` is your child and
@@ -162,7 +162,7 @@ Do not paste an essay. Point at files; the agent can read.
 | Codex without `--no-daemon` | Its peer-chat replies can carry another terminal's address |
 | Starting the agents with `hc run` | They are your children and end with your session |
 | `--focus true`, or `tab.select` before the end | User is yanked between tabs mid-setup |
-| Starting the agents without the model flags | Whatever the user's default config says runs the issue; the flow pins Opus 5.5 and gpt-6-sol high |
+| Starting the agents without the model flags | Whatever the user's default config says runs the issue; the flow pins Opus 5.5 and gpt-6.3-astra high |
 | Sending the prompt with `hc send` after the start | A send to a booting agent can be dropped, and it arrives tagged as a message from you; `--task` does neither |
 | A prompt that just says "work on #123" | Agent re-derives context you already had |
 | "Use Codex to review" without naming peer-chat | Agent improvises a raw `hc send`; the reply never reaches it, or arrives as two words |

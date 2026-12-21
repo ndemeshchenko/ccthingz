@@ -24,7 +24,7 @@ Claude Code must already be running in another pane of **this same tab**, starte
 user. This skill never starts an agent and never creates or splits a pane.
 
 When Claude wrote first, its address is in the tag (`<hc from="t11">`) and in its
-`Reply with:` line. Use that address. Only when you start the conversation, find Claude.
+reply line. Use that address. Only when you start the conversation, find Claude.
 Every `hc` command needs the herdr-core socket, so run this with
 `sandbox_permissions: "require_escalated"` too:
 

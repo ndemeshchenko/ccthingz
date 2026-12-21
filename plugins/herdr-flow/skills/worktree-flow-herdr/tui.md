@@ -66,11 +66,11 @@ RIGHT=$(herdr pane split --pane "$LEFT" --direction right --ratio 0.5 \
           --cwd "$WT" --no-focus | jq -r .result.pane.pane_id)
 
 herdr agent start claude123 --kind claude --pane "$LEFT"  -- --model claude-opus-5-5
-herdr agent start codex123  --kind codex  --pane "$RIGHT" -- -m gpt-6-sol -c 'model_reasoning_effort="high"'
+herdr agent start codex123  --kind codex  --pane "$RIGHT" -- -m gpt-6.3-astra -c 'model_reasoning_effort="high"'
 ```
 
 The models are pinned on purpose and are part of this flow: Claude on Opus 5.5,
-Codex on gpt-6-sol with high reasoning. Everything after `--` goes to the agent
+Codex on gpt-6.3-astra with high reasoning. Everything after `--` goes to the agent
 binary; the `codex` shell function from the peer-chat setup (`~/.zshrc`) keeps
 its pane pin and appends these. Do not drop the flags because the user's default config happens to match
 today: a changed default would silently change what reviews the code.
@@ -149,7 +149,7 @@ Do not paste an essay. Point at files; the agent can read.
 | Omitting `--cwd` on `pane split` | Right pane opens in the *calling* pane's directory, not the worktree |
 | Focusing during construction | User is yanked between tabs mid-setup |
 | Generic agent names (`claude`, `reviewer`) | Collides with a live agent; `agent start` fails |
-| Starting the agents without the model flags | Whatever the user's default config says runs the issue; the flow pins Opus 5.5 and gpt-6-sol high |
+| Starting the agents without the model flags | Whatever the user's default config says runs the issue; the flow pins Opus 5.5 and gpt-6.3-astra high |
 | Prompting before `agent start` returns | It returns only once the agent is interactive-ready — let it |
 | A prompt that just says "work on #123" | Agent re-derives context you already had |
 | "Use Codex to review" without naming peer-chat | Agent improvises a raw `herdr agent prompt` RPC; the reply never reaches it, or arrives as two words |

@@ -101,7 +101,7 @@ CLAUDE=$(jq -r .terminal <<<"$CREATED")
 LEFT=$(herdr-app ls | jq -r --arg t "$CLAUDE" '.spaces[].tabs[].terminals[] | select(.terminal==$t) | .pane')
 
 CODEX=$(herdr-app do pane.split --pane "$LEFT" --direction right \
-  --argv "$(jq -cn --arg b "$CODEX_BIN" '[$b,"--no-daemon","-m","gpt-6-astra","-c","model_reasoning_effort=\"high\""]')" \
+  --argv "$(jq -cn --arg b "$CODEX_BIN" '[$b,"--no-daemon","-m","gpt-6.3-astra","-c","model_reasoning_effort=\"high\""]')" \
   | jq -r .terminal)
 
 herdr-app do tab.select --id "$TAB"          # hand the user the tab
@@ -113,10 +113,8 @@ guess where the plugin is installed.
 
 The models are pinned on purpose. Claude runs on Opus 5.5, the same pin
 as `worktree-flow-herdr`: the plan decides what gets built, so it deserves
-the model the implementation gets. Codex runs on gpt-6-astra with high
-reasoning, which is the planning pin only: the implementation tab that the
-planning agent launches later keeps the gpt-6-sol pin from
-`worktree-flow-herdr`.
+the model the implementation gets. Codex runs on gpt-6.3-astra with high
+reasoning, also the same pin as `worktree-flow-herdr`.
 
 The app rules from `worktree-flow-herdr` hold here too: full paths in `--argv`
 (the app's PATH need not include them; `env which` finds the real programs), `--no-daemon` for Codex,

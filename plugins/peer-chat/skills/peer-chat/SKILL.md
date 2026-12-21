@@ -45,7 +45,7 @@ to restart Codex in its pane, and stop.
 hc send --if idle t20 "$(cat <<'CHAT'
 the message goes here
 
-Reply with: hc send t11 "<your reply>"
+Reply with your peer-chat skill: run hc send t11 "<your reply>" as a command. Text in your answer does not reach me.
 CHAT
 )"
 ```
@@ -53,8 +53,10 @@ CHAT
 - Write the peer's address and your own (`echo "$HC_TERMINAL_ID"`) literally. `t20` and
   `t11` above are only an example.
 - Keep the heredoc quoted. Newlines are safe.
-- **Every message ends with the `Reply with:` line.** Without it Codex may answer in its
-  own pane only. Keep the reply command in this plain form: the Codex approval rule
+- **Every message ends with this reply line.** Without it Codex may answer in its own
+  pane only. Codex does not always open its peer-chat skill, so the line itself says to
+  run the command and that text in an answer does not arrive. Keep the command in this
+  plain form: the Codex approval rule
   matches only `hc send ...` with literal arguments.
 - Do not add a `Chat from Claude:` label. hc tags the message `<hc from="t11">` itself.
 - `--if idle` sends only when Codex is idle. A message that lands mid-turn steers Codex's

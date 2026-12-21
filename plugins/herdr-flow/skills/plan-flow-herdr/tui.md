@@ -65,15 +65,13 @@ RIGHT=$(herdr pane split --pane "$LEFT" --direction right --ratio 0.5 \
           --cwd "$ROOT" --no-focus | jq -r .result.pane.pane_id)
 
 herdr agent start "plan${N}"       --kind claude --pane "$LEFT"  -- --model claude-opus-5-5
-herdr agent start "plan-codex${N}" --kind codex  --pane "$RIGHT" -- -m gpt-6-astra -c 'model_reasoning_effort="high"'
+herdr agent start "plan-codex${N}" --kind codex  --pane "$RIGHT" -- -m gpt-6.3-astra -c 'model_reasoning_effort="high"'
 ```
 
 The models are pinned on purpose. Claude runs on Opus 5.5, the same pin
 as `worktree-flow-herdr`: the plan decides what gets built, so it deserves
-the model the implementation gets. Codex runs on gpt-6-astra with high
-reasoning, which is the planning pin only: the implementation tab that the
-planning agent launches later keeps the gpt-6-sol pin from
-`worktree-flow-herdr`. `--cwd` on the split is required; a split does not
+the model the implementation gets. Codex runs on gpt-6.3-astra with high
+reasoning, also the same pin as `worktree-flow-herdr`. `--cwd` on the split is required; a split does not
 inherit the tab's directory. Names must be unique among live agents
 (`herdr agent list` if in doubt); the `plan` prefix keeps them apart from
 the `claude<n>`/`codex<n>` pair the implementation tab will start later.

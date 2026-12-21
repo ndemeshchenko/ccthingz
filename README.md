@@ -99,7 +99,7 @@ Requirements: herdr (the TUI, or the Herdr app with herdr-core), `gh`, `jq`, and
 app the skills open tabs with `herdr-app do` and find agents with `hc`; in the TUI they follow
 the `tui.md` beside each skill. The planning agent uses `superpowers:brainstorming` and a
 plan-writing skill when they are installed. The model pins in the skills (`claude-opus-5-5`,
-`gpt-6-sol` / `gpt-6-astra` with high reasoning) are a choice; change them in the skill text if
+`gpt-6.3-astra` with high reasoning) are a choice; change them in the skill text if
 you want other models.
 
 ## Credits
