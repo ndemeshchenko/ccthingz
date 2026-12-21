@@ -97,7 +97,9 @@ Three skills that take a piece of work from an issue to a merged PR, each stage 
 Requirements: herdr (the TUI, or the Herdr app with herdr-core), `gh`, `jq`, and the
 **peer-chat** plugin above, set up on both sides: the agents talk only through it. In the Herdr
 app the skills open tabs with `herdr-app do` and find agents with `hc`; in the TUI they follow
-the `tui.md` beside each skill. The planning agent uses `superpowers:brainstorming` and a
+the `tui.md` beside each skill. On a machine that the app reaches over ssh, `herdr-app` is not
+installed: there `worktree-flow-herdr` opens the tab with `hc run` and the app's labels. The
+planning and wrap-up skills still need `herdr-app`. The planning agent uses `superpowers:brainstorming` and a
 plan-writing skill when they are installed. The model pins in the skills (`claude-opus-5-5`,
 `gpt-6.3-astra` with high reasoning) are a choice; change them in the skill text if
 you want other models.
