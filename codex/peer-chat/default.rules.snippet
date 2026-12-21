@@ -2,3 +2,12 @@
 # The skill runs peer-chat with sandbox_permissions "require_escalated" (herdr lives outside the sandbox);
 # this prefix rule is what makes that escalation silent.
 prefix_rule(pattern=["peer-chat", "--to"], decision="allow")
+
+# Herdr app (herdr-core): the skill talks to peers with `hc`, which also needs the escalation.
+# These rules keep sending and the read-only lookups from prompting. A prefix rule cannot
+# exclude flags: it also allows `hc send --force` and any target. The skill tells Codex never
+# to pass --force; leave the hc send rule out if that is not enough for you.
+prefix_rule(pattern=["hc", "send"], decision="allow")
+prefix_rule(pattern=["hc", "get"], decision="allow")
+prefix_rule(pattern=["hc", "ls"], decision="allow")
+prefix_rule(pattern=["hc", "read"], decision="allow")

@@ -1,6 +1,6 @@
 ---
 name: plan-flow-herdr
-description: Use when the user hands over an issue, ticket, bug report or feature request to be taken from idea to implementation the usual way - "plan #123", "take this ticket through the flow", "start the flow for this feature", "plan this with codex in a new tab", "next task is #770" - or whenever a piece of work needs brainstorming and a plan before any worktree exists. Opens a planning tab (Claude left, Codex right) on the primary checkout and prompts Claude to brainstorm and plan with the Codex peer, walk the user through the plan in that tab, and once Codex's review says ship launch the implementation tab itself with worktree-flow-herdr and then close its own tab. Use it instead of planning in the current session. Requires HERDR_ENV=1.
+description: Use when the user hands over an issue, ticket, bug report or feature request to be taken from idea to implementation the usual way - "plan #123", "take this ticket through the flow", "start the flow for this feature", "plan this with codex in a new tab", "next task is #770" - or whenever a piece of work needs brainstorming and a plan before any worktree exists. Opens a planning tab (Claude left, Codex right) on the primary checkout and prompts Claude to brainstorm and plan with the Codex peer, walk the user through the plan in that tab, and once Codex's review says ship launch the implementation tab itself with worktree-flow-herdr and then close its own tab. Use it instead of planning in the current session. Works in the Herdr app (HC_TERMINAL_ID set) and the herdr TUI (HERDR_ENV=1).
 ---
 
 # Plan flow (herdr)
@@ -21,15 +21,17 @@ made, and the plan file keeps why the plan is what it is after the tab is
 gone.
 
 This skill is the launch half. What the planning agent does inside its tab
-is in `references/planning-agent.md`; the opening prompt points it there.
+is in `references/planning-agent-app.md`; the opening prompt points it there.
 
-## Preconditions
+## Which herdr
 
 ```bash
-test "${HERDR_ENV:-}" = 1
+test -n "${HC_TERMINAL_ID:-}"
 ```
 
-Fails → say you are not inside herdr and stop.
+- Set: you run in the Herdr app on herdr-core. Follow this file.
+- Not set, and `HERDR_ENV=1`: you run in the herdr TUI. Follow [tui.md](tui.md) instead.
+- Neither: say you are not inside herdr and stop.
 
 You need the thing to work on: an issue number (`gh issue view <n>` must
 work), or the user's request text when no issue exists yet. Do not file an
@@ -39,7 +41,7 @@ files it on the user's word.
 ## Before creating anything: check it does not already exist
 
 ```bash
-herdr tab list --workspace "$HERDR_WORKSPACE_ID"     # a tab labelled <n>-plan or <n>?
+herdr-app ls | jq -r '.spaces[] | .name as $s | .tabs[] | "\($s) / \(.name)"'   # a tab #<n>-plan or #<n>?
 git worktree list                                      # <repo>-<n> already in implementation?
 ls docs/plans/*-<n>-*.md docs/plans/completed/*-<n>-*.md 2>/dev/null
 ```
@@ -55,44 +57,27 @@ The tab runs on the **primary checkout**, not a worktree: the plan is a
 file under `docs/plans/` there and the implementation worktree is created
 later, by the planning agent, from whatever main is at that moment.
 
+One `tab.new` makes the tab in your own space, starts Claude on the primary
+checkout and gives it the opening prompt (`--task` becomes Claude's first prompt,
+with no `<hc from>` tag). A split then starts Codex beside it in the same folder.
+
 ```bash
 ROOT=$(git rev-parse --show-toplevel)
 N=123                                   # issue number, or a short slug for a request with no issue
+SPACE=$(hc get "$HC_TERMINAL_ID" | jq -r '.labels["herdr.space"]')
+CLAUDE_BIN=$(env which claude); CODEX_BIN=$(env which codex)   # real paths, not shell functions
 
-CREATED=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$ROOT" \
-            --label "${N}-plan" --no-focus)
-TAB=$(jq -r .result.tab.tab_id      <<<"$CREATED")
-LEFT=$(jq -r .result.root_pane.pane_id <<<"$CREATED")
-
-RIGHT=$(herdr pane split --pane "$LEFT" --direction right --ratio 0.5 \
-          --cwd "$ROOT" --no-focus | jq -r .result.pane.pane_id)
-
-herdr agent start "plan${N}"       --kind claude --pane "$LEFT"  -- --model claude-opus-5-5
-herdr agent start "plan-codex${N}" --kind codex  --pane "$RIGHT" -- -m gpt-6-astra -c 'model_reasoning_effort="high"'
-```
-
-The models are pinned on purpose. Claude runs on Opus 5.5, the same pin
-as `worktree-flow-herdr`: the plan decides what gets built, so it deserves
-the model the implementation gets. Codex runs on gpt-6-astra with high
-reasoning, which is the planning pin only: the implementation tab that the
-planning agent launches later keeps the gpt-6-sol pin from
-`worktree-flow-herdr`. `--cwd` on the split is required; a split does not
-inherit the tab's directory. Names must be unique among live agents
-(`herdr agent list` if in doubt); the `plan` prefix keeps them apart from
-the `claude<n>`/`codex<n>` pair the implementation tab will start later.
-
-Then prompt Claude and hand the user the tab:
-
-```bash
-herdr agent prompt "plan${N}" "$(cat <<'PROMPT'
-You are the planning agent for <repo> issue #123 in tab <tab-id>, on the
-primary checkout (main). Read <skill-dir>/references/planning-agent.md
+# Keep focus where the user is until the end.
+CREATED=$(herdr-app do tab.new --space "$SPACE" --folder "$ROOT" --name "#${N}-plan" --focus false \
+  --argv "$(jq -cn --arg b "$CLAUDE_BIN" '[$b,"--model","claude-opus-5-5"]')" \
+  --task "$(cat <<'PROMPT'
+You are the planning agent for <repo> issue #123, in a tab of your own on the
+primary checkout (main). Read <skill-dir>/references/planning-agent-app.md
 first and follow it; it is your whole job description.
 
 Read the issue: gh issue view 123
 
-Codex is in the right pane of this tab as agent plan-codex123; talk to it only
-through the peer-chat skill.
+Codex is in the right pane of this tab; talk to it only through the peer-chat skill.
 
 <settled context: what is already decided, what was ruled out and why, related
 issues and merged PRs, the plan path if one exists>
@@ -108,16 +93,34 @@ code or commit on main.
 <the CLAUDE.md rules that every agent which commits or opens a PR must
 follow, copied verbatim (attribution, session references)>
 
-Do not message the pane that launched you. The user reads this tab.
+Do not message the terminal that launched you. The user reads this tab.
 PROMPT
-)"
+)")
+TAB=$(jq -r .tab <<<"$CREATED")
+CLAUDE=$(jq -r .terminal <<<"$CREATED")
+LEFT=$(herdr-app ls | jq -r --arg t "$CLAUDE" '.spaces[].tabs[].terminals[] | select(.terminal==$t) | .pane')
 
-herdr tab focus "$TAB"
+CODEX=$(herdr-app do pane.split --pane "$LEFT" --direction right \
+  --argv "$(jq -cn --arg b "$CODEX_BIN" '[$b,"--no-daemon","-m","gpt-6.3-astra","-c","model_reasoning_effort=\"high\""]')" \
+  | jq -r .terminal)
+
+herdr-app do tab.select --id "$TAB"          # hand the user the tab
 ```
 
 `<skill-dir>` is this skill's base directory, which the harness shows when
 it loads the skill. Write it as an absolute path: the planning agent cannot
 guess where the plugin is installed.
+
+The models are pinned on purpose. Claude runs on Opus 5.5, the same pin
+as `worktree-flow-herdr`: the plan decides what gets built, so it deserves
+the model the implementation gets. Codex runs on gpt-6.3-astra with high
+reasoning, also the same pin as `worktree-flow-herdr`.
+
+The app rules from `worktree-flow-herdr` hold here too: full paths in `--argv`
+(the app's PATH need not include them; `env which` finds the real programs), `--no-daemon` for Codex,
+a tab name that is not a bare number, `herdr-app do` and not `hc run` (an
+`hc run` terminal is your child and ends with your session), and no secrets in
+the prompt (it is in Claude's process arguments).
 
 ## The opening prompt is the deliverable
 
@@ -129,7 +132,7 @@ instead of empty, so put in it what the fresh agent cannot cheaply rediscover:
 - **What is settled**: decisions already made with the user, approaches ruled
   out and why, the production incident or measurement that triggered it,
   related issues and the PRs that shipped neighbouring work
-- **The peer**: the Codex agent's name and that it is reached only through the
+- **The peer**: Codex in the right pane of the tab, reached only through the
   peer-chat skill. Nothing more about mechanics; the skill carries them
 - **Where the plan goes**: `docs/plans/<yyyymmdd>-<n>-<slug>.md` on the
   primary checkout, or the existing plan's path to revise
@@ -144,9 +147,9 @@ instead of empty, so put in it what the fresh agent cannot cheaply rediscover:
   that commits or opens a PR (attribution, session references). The planning
   agent writes the implementation agent's opening prompt, so it must carry
   them on word for word
-- **No reporting back**: the agent does not message the pane that launched it.
-  The user reads the tab; whoever launched it reads the tab too
-  (`herdr agent read plan<n> --source visible`) when it wants to know
+- **No reporting back**: the agent does not message the terminal that launched
+  it. The user reads the tab; whoever launched it reads the tab too
+  (`hc read --lines 40 <claude terminal>`) when it wants to know
 
 Do not paste an essay. Point at files; the agent can read.
 
@@ -170,12 +173,14 @@ planning tab is focused.
 
 | Mistake | Consequence |
 |---|---|
-| Not running `herdr tab list` and `git worktree list` first | Two planning tabs, or a plan for work already in a worktree |
+| Not checking `herdr-app ls` and `git worktree list` first | Two planning tabs, or a plan for work already in a worktree |
 | Creating the planning tab on a worktree | The plan lands in a checkout that will be deleted at wrap-up |
 | Starting the agents without the model flags | Whatever the user's default config says writes the plan |
-| "Use Codex" without naming peer-chat | The agent improvises a raw `herdr agent prompt`; Codex's replies never arrive |
+| Bare `claude` or `codex` in `--argv`, or Codex without `--no-daemon` | The start fails, or Codex's peer-chat replies carry another terminal's address |
+| Pointing the prompt at `references/planning-agent.md` | That is the TUI version; in the app the agent follows TUI commands and stops |
+| "Use Codex" without naming peer-chat | The agent improvises a raw `hc send`; Codex's replies never arrive |
 | Leaving out the verbatim CLAUDE.md rules | The implementation prompt the agent writes may carry an attribution trailer off the machine |
-| A "report to pane w4:pX" line | The agent interrupts the launching session with status nobody asked for |
+| A "report to t11" line | The agent interrupts the launching session with status nobody asked for |
 | Asking the planning agent to also implement | It edits code on main; the implementation belongs in the worktree tab it launches |
 | "Wait for the user's go" in the prompt | The tab stops after the walkthrough and asks; that costs a round trip on every issue: Codex's ship is the go |
 | Keeping the planning tab open to coordinate the implementation tab | Two tabs and four agents for one issue, and a coordinator whose context is stale by the time the PR merges; the planning tab closes itself once the implementation tab is running, and the launching session wraps the implementation tab up after the merge |
