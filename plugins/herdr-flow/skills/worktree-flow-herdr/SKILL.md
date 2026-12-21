@@ -58,41 +58,93 @@ git -C "$DOCS" worktree add -b docs/123-login-timeout "${DOCS}-123" main
 
 Branch off whatever the work is actually based on — usually `main`, but check.
 
-Then the tab. One `tab.new` makes the tab in your own space, starts Claude in the
-worktree and gives it the opening prompt (`--task` becomes Claude's first prompt, with
-no `<hc from>` tag). A split then starts Codex beside it; a split gets the folder of the
-pane it splits, so Codex is in the worktree too.
+Then the tab. First the two programs and the opening prompt; they are the same however
+the tab opens. Run this block and the one for your case in one shell call: variables and
+the `json` function do not carry over to the next call.
 
 ```bash
 SPACE=$(hc get "$HC_TERMINAL_ID" | jq -r '.labels["herdr.space"]')
-CLAUDE_BIN=$(env which claude); CODEX_BIN=$(env which codex)   # real paths, not shell functions
+# Real paths, not shell functions. A new terminal does not inherit your environment, so
+# the agents get your AWS_PROFILE through env, and Claude gets your --settings file.
+SETTINGS=$(hc get "$HC_TERMINAL_ID" | jq -r '.foreground.argv as $a
+  | first(range(0; $a|length) | select($a[.]=="--settings") | $a[.+1]) // empty')
+PASS=(/usr/bin/env)
+[ -n "${AWS_PROFILE:-}" ] && PASS+=("AWS_PROFILE=$AWS_PROFILE")
+CLAUDE_ARGV=("${PASS[@]}" "$(env which claude)")
+[ -n "$SETTINGS" ] && CLAUDE_ARGV+=(--settings "$SETTINGS")
+CLAUDE_ARGV+=(--model claude-opus-5-5)
+CODEX_ARGV=("${PASS[@]}" "$(env which codex)" --no-daemon -m gpt-6.3-astra -c 'model_reasoning_effort="high"')
+json() { printf '%s\n' "$@" | jq -Rsc 'split("\n")[:-1]'; }   # argv as a JSON list
 
-# Keep focus where the user is until the end.
-CREATED=$(herdr-app do tab.new --space "$SPACE" --folder "$WT" --name "#123" --focus false \
-  --argv "$(jq -cn --arg b "$CLAUDE_BIN" '[$b,"--model","claude-opus-5-5"]')" \
-  --task "$(cat <<'PROMPT'
+OPENING=$(cat <<'OPENING'
 You are working on issue #123 in a dedicated worktree on branch
 fix/123-login-timeout.
 
 Read the issue first: gh issue view 123
 
 <the specific opening instruction — see below>
-PROMPT
-)")
+OPENING
+)
+```
+
+**With `herdr-app`** (the window runs on this computer): one `tab.new` makes the tab in
+your own space, starts Claude in the worktree and gives it the opening prompt (`--task`
+becomes Claude's first prompt, with no `<hc from>` tag). A split then starts Codex beside
+it; a split gets the folder of the pane it splits, so Codex is in the worktree too.
+
+```bash
+# Keep focus where the user is until the end.
+CREATED=$(herdr-app do tab.new --space "$SPACE" --folder "$WT" --name "#123" --focus false \
+  --argv "$(json "${CLAUDE_ARGV[@]}")" --task "$OPENING")
 TAB=$(jq -r .tab <<<"$CREATED")
 CLAUDE=$(jq -r .terminal <<<"$CREATED")      # e.g. t2c
 LEFT=$(herdr-app ls | jq -r --arg t "$CLAUDE" '.spaces[].tabs[].terminals[] | select(.terminal==$t) | .pane')
 
 CODEX=$(herdr-app do pane.split --pane "$LEFT" --direction right \
-  --argv "$(jq -cn --arg b "$CODEX_BIN" '[$b,"--no-daemon","-m","gpt-6.3-astra","-c","model_reasoning_effort=\"high\""]')" \
-  | jq -r .terminal)
+  --argv "$(json "${CODEX_ARGV[@]}")" | jq -r .terminal)
 
 herdr-app do tab.select --id "$TAB"          # hand the user the tab
 ```
 
-- **Full paths in `--argv`.** The app's PATH need not include where `claude` and `codex`
+**Without `herdr-app`** (`command -v herdr-app` fails): you run on a machine that the
+Herdr app reaches over ssh, and the window is on another computer. herdr-core on this
+machine keeps the app's spaces and tabs, and the app shows every terminal whose labels
+name a space: a new `herdr.tab` ID becomes a new tab, and the next terminal with the same
+ID opens beside the first one, on the right. So make the tab ID yourself and start both
+agents with `hc run`:
+
+```bash
+TAB=tb$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')    # a new tab ID
+IN_TAB=(--no-parent --bg --json --cwd "$WT" --label "herdr.space=$SPACE" --label "herdr.tab=$TAB")
+
+CLAUDE=$(hc run "${IN_TAB[@]}" -- "${CLAUDE_ARGV[@]}" "$OPENING" | jq -r .address)
+for _ in $(seq 20); do                       # until the app has placed Claude: Codex goes right
+  hc get "$CLAUDE" | jq -e '.labels.where' >/dev/null && break; sleep 0.5
+done
+CODEX=$(hc run "${IN_TAB[@]}" -- "${CODEX_ARGV[@]}" | jq -r .address)
+
+hc get "$CLAUDE" | jq -r '.labels.where'     # "<space> / <tab number>": tell the user
+```
+
+- **`--no-parent`.** Without it the agents are your children and end with your session.
+  `--bg` comes back at once instead of waiting for Claude to exit, and `--` keeps the
+  agents' flags away from `hc`.
+- **The prompt is Claude's last argument,** so it is Claude's first prompt, as with `--task`.
+- **The tab has no name and does not come to the front.** `hc` cannot name or select a
+  tab. Tell the user where it is (the `where` label), and that in a new worktree both
+  agents first ask "Trust this folder?": the user answers that in the tab, never you.
+  When no app is connected, the tab appears when one connects, and the wait loop ends
+  after 10 seconds.
+
+The rules for both ways:
+
+- **Full paths in the argv.** The app's PATH need not include where `claude` and `codex`
   are installed (for example `~/.local/bin`); a bare name then fails with "No such file
   or directory". `env which` finds the real program, not a shell function.
+- **Your `--settings` file and `AWS_PROFILE`.** Where Claude starts with a settings file
+  (for Bedrock, for example), a Claude without it runs on another account or does not
+  start. An `AWS_PROFILE` exported in your shell is not in a new terminal; without it,
+  Bedrock refuses Claude with a 403.
 - **`--no-daemon` for Codex.** The app does not add it to a full-path argv. Without it,
   Codex's commands can carry another terminal's address, and its peer-chat replies go
   to the wrong place.
@@ -100,8 +152,8 @@ herdr-app do tab.select --id "$TAB"          # hand the user the tab
   Codex on gpt-6.3-astra with high reasoning. Do not drop the flags because the user's
   default config happens to match today: a changed default would silently change what
   reviews the code.
-- **Use the app, not `hc run`.** A terminal you start with `hc run` is your child and
-  ends when your session ends. Terminals from `herdr-app do` have no parent.
+- **Use `herdr-app` when it is there.** It names the tab and hands it to the user.
+  Terminals from `herdr-app do` have no parent.
 - The opening prompt is in Claude's process arguments: no secrets in it.
 - **Tab name with a letter or `#`.** `herdr-app do` reads `123` as a number and drops
   it (the tab gets its position number); `#123` works.
@@ -160,7 +212,9 @@ Do not paste an essay. Point at files; the agent can read.
 | Not running `git worktree list` first | A stale worktree for that issue already exists at an old commit |
 | Bare `claude` or `codex` in `--argv` | The start fails: the app does not find them on its PATH |
 | Codex without `--no-daemon` | Its peer-chat replies can carry another terminal's address |
-| Starting the agents with `hc run` | They are your children and end with your session |
+| `hc run` without `--no-parent` | The agents are your children and end with your session |
+| `hc run` with `herdr-app` on this computer | The tab has no name and the user must find it; use `herdr-app` |
+| Claude without your `--settings` file or `AWS_PROFILE` | It runs on another account, does not start, or Bedrock refuses it with a 403 |
 | `--focus true`, or `tab.select` before the end | User is yanked between tabs mid-setup |
 | Starting the agents without the model flags | Whatever the user's default config says runs the issue; the flow pins Opus 5.5 and gpt-6.3-astra high |
 | Sending the prompt with `hc send` after the start | A send to a booting agent can be dropped, and it arrives tagged as a message from you; `--task` does neither |
@@ -180,6 +234,7 @@ retrospective. The bare minimum, only after those checks:
 
 ```bash
 herdr-app do tab.close --id "$TAB" --confirmed true
+# Without herdr-app: hc kill "$CLAUDE"; hc kill "$CODEX". The tab closes with its last terminal.
 git worktree remove "$WT"
 git branch -d "$BRANCH"
 # -d refuses after a squash merge, or when the current branch is not main. Use -D only
