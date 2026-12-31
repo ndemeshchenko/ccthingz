@@ -9,6 +9,7 @@ plugin marketplace.
 claude plugin marketplace add ndemeshchenko/ccthingz
 claude plugin install peer-chat@ccthingz
 claude plugin install herdr-flow@ccthingz
+claude plugin install dispatcher@ccthingz
 ```
 
 Or, inside a session: `/plugin marketplace add ndemeshchenko/ccthingz`, then `/plugin install peer-chat@ccthingz`.
@@ -103,6 +104,35 @@ planning and wrap-up skills still need `herdr-app`. The planning agent uses `sup
 plan-writing skill when they are installed. The model pins in the skills (`claude-opus-5-5`,
 `gpt-6.3-astra` with high reasoning) are a choice; change them in the skill text if
 you want other models.
+
+### dispatcher
+
+One Claude session that takes your requests for all projects and delivers each one to the agent tab
+that owns the work. Say "check status acorn" in the dispatcher: it finds the project's tab in the Herdr
+app, sends your words there, waits for the answer and gives it to you.
+
+- **It finds the tab from the live app** at each request: space, tab name, session title and folder of
+  every agent, on all connected machines. There is no list to maintain. It prefers the tab you name,
+  then the tab that works on the topic, then the general tab (`gen` or `general`). If two tabs fit
+  equally, it asks.
+- **It does not disturb.** Directly before each send it checks the agent, and it sends nothing if that
+  agent works or waits on a dialog. A tab where a decision of yours is open gets no new task.
+- **It does not approve for you.** A "yes, merge it" is not passed on, because the other agent would get
+  it from an agent and not from you. The dispatcher names the tab and the open question instead.
+
+Requirements: the Herdr app with herdr-core (`hc`) and `jq`. It looks up project names in a knowledge
+store with the MCP tool `kb_search` or the command `kb` if you have one; without it, it matches the name
+that you say.
+
+**Setup:** make a folder for the dispatcher, start Claude there in a tab of its own, and put this in the
+folder's `CLAUDE.md`. Without it, other sessions do not dispatch unless you ask them to.
+
+```markdown
+# Dispatcher
+
+This session is the dispatcher: the single point of requests of the user.
+Use the dispatcher skill for each request of the user.
+```
 
 ## Credits
 

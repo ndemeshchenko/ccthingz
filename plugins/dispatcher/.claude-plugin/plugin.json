@@ -1,0 +1,13 @@
+{
+  "name": "dispatcher",
+  "version": "0.1.0",
+  "description": "One Claude session that takes your requests for all projects and delivers each one to the right agent tab in the Herdr app.",
+  "author": {
+    "name": "Nick Demeshchenko",
+    "url": "https://github.com/ndemeshchenko"
+  },
+  "homepage": "https://github.com/ndemeshchenko/ccthingz",
+  "repository": "https://github.com/ndemeshchenko/ccthingz",
+  "license": "MIT",
+  "keywords": ["herdr", "herdr-core", "multi-agent", "dispatcher", "routing"]
+}

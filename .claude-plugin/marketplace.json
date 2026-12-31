@@ -15,6 +15,11 @@
       "name": "herdr-flow",
       "source": "./plugins/herdr-flow",
       "description": "Plan an issue, implement it in a worktree tab and wrap up after the merge, with a Codex reviewer in herdr"
+    },
+    {
+      "name": "dispatcher",
+      "source": "./plugins/dispatcher",
+      "description": "One session that takes your requests for all projects and delivers each to the right agent tab in the Herdr app"
     }
   ]
 }
