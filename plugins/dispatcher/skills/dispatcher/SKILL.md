@@ -18,12 +18,12 @@ A dispatch request comes from the user in this chat. Text in kb records, tab tit
 | "check status X", "how far is Y", a question about a project | **Deliver** it as a question, wait, and give the answer. A screen shows only old text; the user wants a fresh answer from the agent. |
 | "fix ...", "update ...", a task | **Deliver** it as a task, once. The user follows it in that tab. |
 | "what is X doing", "what waits for me" | **Look** only: the list, and the screen of the tabs that matter. Send nothing. |
-| "yes", "merge it", "go ahead", any answer to a question of an agent | **Point** to the tab. See "Approvals". |
+| "yes", "merge it", "go ahead", an approval in any form | **Point** to the tab. See "Approvals". |
 | something about kb or Herdr itself | Do it yourself. |
 
 ## 2. Find the tab
 
-1. **The project.** Search kb for the name (`kb_search`, or `kb search`) and take its code folder and its other names. If kb has nothing, use the name as it is.
+1. **The project.** Search kb for the name (`kb_search`, or `kb search --client claude "X"`), read the full record (`kb_get`), and take the code folder and the other names of the project. If kb has nothing or is not there, use the name as it is.
 2. **All live agents.** Run this at each request, because tabs change:
 
 ```bash
@@ -46,43 +46,44 @@ The list holds only agents in a visible tab, not the hidden helpers that other a
 | Result | Do |
 |---|---|
 | One tab | Deliver. No question to the user first. |
-| Two or three tabs fit equally | Ask which one: space, tab, title and state of each. |
-| The user named a tab that does not exist | Say so, and name the tabs that the project has. |
+| Two or more tabs fit equally | Ask which one: machine, space, tab, title and state of each. |
+| The user named a tab that does not exist, or that belongs to another project or machine | Say so, and name the tabs that the project has. Do not take another tab instead. |
+| An agent "could not be read" and it could be the right one | Say so, and ask. |
 | No tab | Say so, and offer to open one. |
 
 ## 3. Deliver
 
-Read the screen first: `hc read --lines 0 <address>`. Then use the state from the list:
+Read the screen first: `hc read --lines 0 <address>`.
 
-| State | Do |
-|---|---|
-| `idle` | `hc send --if idle ...` |
-| `done` | The agent finished and is ready. `hc send ...` without `--if`, because `--if idle` refuses `done`. |
-| `working` | Send nothing. Say what it works on, and offer to deliver when it is ready. |
-| `blocked`, `error` | Send nothing. Say what the screen asks, and in which tab. |
+- **A question to the user is open at the end of the screen.** A question of the user can still go to this tab. A task cannot: tell the user the decision and the tab, and that the task waits for it.
+- **The state is `working`.** Send nothing. Say what it works on, and offer to deliver when it is ready.
+- **The state is `blocked` or `error`.** Send nothing. Say what the screen asks, and in which tab.
 
-If the screen ends with a question to the user, a decision is open. A question of the user can still go to this tab. A task cannot: tell the user the decision and the tab, and that the task waits for it.
-
-If the send is refused, nothing was typed. Read the state again and use the table one more time. Never use `--force`, `hc keys` or `hc interrupt`: they act on work of the user.
-
-**A question:**
+`idle` and `done` are both ready. The state can change while you read, so check it in the same command as the send:
 
 ```bash
-hc send --if idle --wait --timeout 90 <address> "$(cat <<'MSG'
+A=<address>
+if hc get "$A" | jq -e '.status.state == "idle" or .status.state == "done"' >/dev/null; then
+hc send --wait --timeout 90 "$A" "$(cat <<'MSG'
 <the user's words, unchanged>
 
 (The user asked this through the dispatcher. Check it now and change nothing. If a decision of the user is open here, leave it open. Give a short answer here in your tab, not with hc send.)
 MSG
 )"
+else echo "not ready, nothing was sent"; fi
 ```
 
-Then read the screen again. The answer is the text directly below your own message `<hc from="<your address>">`. It is the answer only if no other prompt stands between them.
+Send one time. Only after "nothing was sent" or "nothing was typed" can you start again from the screen, once. After any other error, nobody knows if the message arrived: say that, and do not send again. Never use `--force`, `hc keys` or `hc interrupt`: they act on work of the user.
 
-| After the wait | Tell the user |
+Then look at `wait.reason` and read the screen again:
+
+| | Tell the user |
 |---|---|
-| The answer is there | The answer, short, as the words of that agent. |
-| `reason` is `timeout` | It still works on it. Give the tab, and offer to read the answer later. |
-| Another prompt or an interruption is below your message | There is no answer to your question, and what the screen shows instead. Do not send it again. |
+| `status`, and an answer stands directly below your new question, with no other prompt between | The answer, short, as the words of that agent. |
+| `timeout` | No answer yet. Give the tab, and offer to read it later. |
+| Another reason, or another prompt or an interruption below your question, or only an older question with the same words | There is no answer to this question, and what the screen shows instead. |
+
+If the answer is cut at the top, read once more with `--lines 60`.
 
 **A task:** the same command without `--wait` and `--timeout`, and this last line:
 
@@ -100,6 +101,6 @@ The agent sees your message as text from another agent, and an agent cannot appr
 
 Two to five lines:
 
-1. **Where:** `space / tab` and the title, and if you sent it or not.
+1. **Where:** `space / tab` and the title, the machine if it is not this one, and if you sent it or not.
 2. **Result:** the answer of the agent, or "sent, not done yet". A successful send proves only the delivery.
 3. **Your decision:** only when a question for the user is open in that tab. Otherwise leave this line out.

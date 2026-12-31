@@ -115,8 +115,8 @@ app, sends your words there, waits for the answer and gives it to you.
   every agent, on all connected machines. There is no list to maintain. It prefers the tab you name,
   then the tab that works on the topic, then the general tab (`gen` or `general`). If two tabs fit
   equally, it asks.
-- **It does not disturb.** It sends nothing to an agent that is working or waits on a dialog, and no
-  new task to a tab where a decision of yours is open.
+- **It does not disturb.** Directly before each send it checks the agent, and it sends nothing if that
+  agent works or waits on a dialog. A tab where a decision of yours is open gets no new task.
 - **It does not approve for you.** A "yes, merge it" is not passed on, because the other agent would get
   it from an agent and not from you. The dispatcher names the tab and the open question instead.
 
