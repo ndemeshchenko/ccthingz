@@ -63,14 +63,17 @@ Read the screen first: `hc read --lines 0 <address>`.
 
 ```bash
 A=<address>
-if hc get "$A" | jq -e '.status.state == "idle" or .status.state == "done"' >/dev/null; then
-hc send --wait --timeout 90 "$A" "$(cat <<'MSG'
+case "$(hc get "$A" | jq -r .status.state)" in
+  idle) guard=(--if idle) ;;
+  done) guard=() ;;   # hc has no guard for done
+  *) echo "not ready, nothing was sent"; exit 0 ;;
+esac
+hc send "${guard[@]}" --wait --timeout 90 "$A" "$(cat <<'MSG'
 <the user's words, unchanged>
 
 (The user asked this through the dispatcher. Check it now and change nothing. If a decision of the user is open here, leave it open. Give a short answer here in your tab, not with hc send.)
 MSG
 )"
-else echo "not ready, nothing was sent"; fi
 ```
 
 Send one time. Only after "nothing was sent" or "nothing was typed" can you start again from the screen, once. After any other error, nobody knows if the message arrived: say that, and do not send again. Never use `--force`, `hc keys` or `hc interrupt`: they act on work of the user.
